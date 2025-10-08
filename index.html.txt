@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>可愛風格：兩個真相與一個謊言</title>
+
+    <style>
+        :root {
+            --pink: #ffc0cb; /* 可愛的粉紅 */
+            --blue: #87ceeb; /* 天空的藍色 */
+            --yellow: #ffd700; /* 糖果黃 */
+            --green: #90ee90; /* 薄荷綠 */
+            --bg-light: #fff0f5; /* 淺粉色背景 */
+            --text-dark: #4b0082; /* 深紫色文字 */
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-light);
+        }
+
+        #game-container {
+            background-color: white;
+            padding: 35px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            border: 5px solid var(--pink);
+        }
+
+        h1 {
+            color: var(--text-dark);
+            text-shadow: 1px 1px 2px var(--pink);
+        }
+
+        h2 {
+            color: var(--blue);
+            border-bottom: 2px dashed var(--pink);
+            padding-bottom: 5px;
+            margin-top: 30px;
+        }
+
+        .instruction {
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+        }
+
+        /* 輸入區塊樣式 */
+        #statement-inputs input, #lie-choice {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 2px solid var(--blue);
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+            color: var(--text-dark);
+        }
+
+        /* 按鈕樣式 */
+        button {
+            padding: 12px 25px;
+            margin-top: 20px;
+            background-color: var(--yellow);
+            color: var(--text-dark);
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.1em;
+            box-shadow: 0 4px 0 var(--blue);
+            transition: all 0.1s;
+        }
+
+        button:active {
+            box-shadow: 0 1px 0 var(--blue);
+            transform: translateY(3px);
+        }
+
+        /* 陳述顯示區塊樣式 */
+        .statement-card {
+            padding: 15px;
+            background-color: var(--green);
+            border-radius: 10px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            font-size: 1.1em;
+            color: white;
+            border: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .statement-card:hover:not(.revealed) {
+            background-color: #7fffd4; /* 更亮的綠 */
+            transform: scale(1.02);
+        }
+
+        /* 結果顏色 */
+        .lie {
+            background-color: var(--pink); /* 謊言用粉紅色 */
+            border-color: #e91e63;
+        }
+
+        .truth {
+            background-color: var(--blue); /* 真相用藍色 */
+            border-color: #00bcd4;
+        }
+
+        /* 結果訊息 */
+        #result-message {
+            margin-top: 25px;
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 1.3em;
+            font-weight: bold;
+            color: var(--text-dark);
+        }
+
+        .correct-guess {
+            background-color: #d0f0c0; /* 淺綠成功色 */
+        }
+
+        .incorrect-guess {
+            background-color: #fce4ec; /* 淺粉失敗色 */
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+    </head>
+<body>
+
+    <div id="game-container">
+        <div id="header">
+            <h1>🍬 兩個真相與一個謊言 🍭</h1>
+            <p class="instruction">
+                請猜猜看，關於分享者的三個陳述中，<br>
+                **哪一個是謊言**？
+            </p>
+        </div>
+        
+        <div id="input-section">
+            <h2>輸入你的陳述 (分享者 A)</h2>
+            <div id="statement-inputs">
+                <input type="text" id="stmt1" placeholder="陳述 1 (請輸入)">
+                <input type="text" id="stmt2" placeholder="陳述 2 (請輸入)">
+                <input type="text" id="stmt3" placeholder="陳述 3 (請輸入)">
+            </div>
+            
+            <label for="lie-choice">哪個陳述是謊言？</label>
+            <select id="lie-choice">
+                <option value="-1" selected disabled>選擇編號</option>
+                <option value="0">陳述 1</option>
+                <option value="1">陳述 2</option>
+                <option value="2">陳述 3</option>
+            </select>
+            
+            <button id="submit-button" onclick="startGuessing()">開始猜測 🚀</button>
+        </div>
+
+        <div id="guessing-section" class="hidden">
+            <h2>猜猜看！(猜測者 B)</h2>
+            <div id="statements-display">
+                </div>
+            
+            <div id="result-message" class="hidden"></div>
+        </div>
+    </div>
+    <script>
+        let currentStatements = [];
+        let correctLieIndex = -1;
+        let gamePhase = 'input'; // 'input' or 'guessing'
+
+        // --- 遊戲流程控制 ---
+
+        function startGuessing() {
+            // 獲取輸入值
+            const stmt1 = document.getElementById('stmt1').value.trim();
+            const stmt2 = document.getElementById('stmt2').value.trim();
+            const stmt3 = document.getElementById('stmt3').value.trim();
+            const lieChoice = document.getElementById('lie-choice').value;
+
+            // 檢查輸入是否完整
+            if (!stmt1 || !stmt2 || !stmt3 || lieChoice === '-1') {
+                alert("請確保所有三個陳述都已輸入，並且已選擇謊言的編號！");
+                return;
+            }
+
+            // 設定遊戲數據
+            currentStatements = [stmt1, stmt2, stmt3];
+            correctLieIndex = parseInt(lieChoice);
+            gamePhase = 'guessing';
+
+            // 隱藏輸入區塊，顯示猜測區塊
+            document.getElementById('input-section').classList.add('hidden');
+            document.getElementById('guessing-section').classList.remove('hidden');
+
+            // 載入猜測區塊的陳述
+            displayStatements();
+        }
+
+        function displayStatements() {
+            const displayContainer = document.getElementById('statements-display');
+            displayContainer.innerHTML = ''; // 清空舊內容
+            
+            currentStatements.forEach((statement, index) => {
+                const card = document.createElement('div');
+                card.className = 'statement-card';
+                card.innerText = `[${index + 1}] ${statement}`;
+                card.dataset.index = index;
+                card.onclick = handleGuess;
+                displayContainer.appendChild(card);
+            });
+            
+            // 提示猜測者是誰的陳述
+            document.getElementById('guessing-section').querySelector('h2').innerText = '猜猜看！(猜測者 B)';
+        }
+
+
+        // --- 猜測邏輯 ---
+
+        function handleGuess(event) {
+            if (gamePhase !== 'guessing') return;
+
+            const guessIndex = parseInt(event.target.dataset.index);
+            const isCorrect = (guessIndex === correctLieIndex);
+
+            // 改變遊戲狀態，防止重複點擊
+            gamePhase = 'revealed'; 
+            
+            revealResults(guessIndex, isCorrect);
+        }
+
+        function revealResults(guessIndex, isCorrect) {
+            const resultMessage = document.getElementById('result-message');
+            resultMessage.classList.remove('hidden');
+
+            // 處理結果訊息
+            if (isCorrect) {
+                resultMessage.className = 'correct-guess';
+                resultMessage.innerHTML = '🎉 **恭喜你！猜對了！** 你真是個厲害的偵探！';
+            } else {
+                resultMessage.className = 'incorrect-guess';
+                resultMessage.innerHTML = '❌ **很可惜，猜錯了。**';
+            }
+            
+            // 顯示正確答案
+            const cards = document.querySelectorAll('.statement-card');
+            cards.forEach((card, index) => {
+                card.classList.add('revealed'); // 標記為已揭曉，取消 hover 效果
+                card.onclick = null; // 移除點擊事件
+                
+                if (index === correctLieIndex) {
+                    card.classList.add('lie');
+                    card.innerText += ' — 這是謊言！';
+                } else {
+                    card.classList.add('truth');
+                    card.innerText += ' — 這是真相！';
+                }
+            });
+
+            // 提示交流
+            setTimeout(() => {
+                resultMessage.innerHTML += '<br> 現在，請分享者分享背後的故事吧！';
+            }, 1500);
+        }
+    </script>
+    </body>
+</html>
